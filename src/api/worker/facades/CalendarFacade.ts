@@ -49,6 +49,7 @@ import type { NativeInterface } from "../../../native/common/NativeInterface"
 import type { WorkerImpl } from "../WorkerImpl"
 import { SetupMultipleError } from "../../common/error/SetupMultipleError"
 import { ImportError } from "../../common/error/ImportError"
+import type { IProgressMonitor } from "../../common/utils/ProgressMonitor"
 import { aes128RandomKey, encryptKey, sha256Hash } from "@tutao/tutanota-crypto"
 import { InstanceMapper } from "../crypto/InstanceMapper"
 import { TutanotaError } from "../../common/error/TutanotaError"
@@ -100,10 +101,11 @@ export class CalendarFacade {
 			event: CalendarEvent
 			alarms: Array<AlarmInfo>
 		}>,
+		progressMonitor?: IProgressMonitor,
 	): Promise<void> {
 		// it is safe to assume that all event uids are set here
 		eventsWrapper.forEach(({ event }) => this.hashEventUid(event))
-		return this._saveCalendarEvents(eventsWrapper)
+		return this._saveCalendarEvents(eventsWrapper, progressMonitor)
 	}
 
 	/**
@@ -118,7 +120,9 @@ export class CalendarFacade {
 			event: CalendarEvent
 			alarms: Array<AlarmInfo>
 		}>,
+		progressMonitor?: IProgressMonitor,
 	): Promise<void> {
+		progressMonitor?.workDone(10)
 		let currentProgress = 10
 		await this.worker.sendProgress(currentProgress)
 
@@ -136,6 +140,7 @@ export class CalendarFacade {
 			}),
 		)
 		eventsWithAlarms.forEach(({ event, alarmInfoIds }) => (event.alarmInfos = alarmInfoIds))
+		progressMonitor?.workDone(23)
 		currentProgress = 33
 		await this.worker.sendProgress(currentProgress)
 		const eventsWithAlarmsByEventListId = groupBy(eventsWithAlarms, (eventWrapper) => getListId(eventWrapper.event))
@@ -161,6 +166,7 @@ export class CalendarFacade {
 				)
 			const allAlarmNotificationsOfListId = flat(successfulEvents.map((event) => event.alarmNotifications))
 			collectedAlarmNotifications = collectedAlarmNotifications.concat(allAlarmNotificationsOfListId)
+			progressMonitor?.workDone(Math.floor(56 / size))
 			currentProgress += Math.floor(56 / size)
 			await this.worker.sendProgress(currentProgress)
 		}
@@ -171,6 +177,7 @@ export class CalendarFacade {
 			await this._sendAlarmNotifications(collectedAlarmNotifications, pushIdentifierList)
 		}
 
+		progressMonitor?.completed()
 		await this.worker.sendProgress(100)
 
 		if (failed !== 0) {

@@ -108,7 +108,10 @@ o.spec("CalendarFacadeTest", async function () {
 
 		entityRestCache = downcast(restClientMock)
 		workerMock = downcast({
-			sendProgress: () => Promise.resolve(),
+			progressTracker: downcast({
+				registerMonitor: () => Promise.resolve(1),
+				workDoneForMonitor: () => Promise.resolve(),
+			}),
 		})
 		nativeMock = downcast({
 			invokeNative: o.spy(() => Promise.resolve()),

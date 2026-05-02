@@ -60,6 +60,7 @@ import { UserFacade } from "./UserFacade"
 import { isOfflineError } from "../../common/utils/ErrorCheckUtils.js"
 import { EncryptedAlarmNotification } from "../../../native/common/EncryptedAlarmNotification.js"
 import { NativePushFacade } from "../../../native/common/generatedipc/NativePushFacade.js"
+import { ProgressMonitorDelegate } from "../ProgressMonitorDelegate.js"
 
 assertWorkerOrNode()
 
@@ -119,8 +120,8 @@ export class CalendarFacade {
 			alarms: Array<AlarmInfo>
 		}>,
 	): Promise<void> {
-		let currentProgress = 10
-		await this.worker.sendProgress(currentProgress)
+		const progressMonitor = new ProgressMonitorDelegate(this.worker.progressTracker, 100)
+		await progressMonitor.workDone(10)
 
 		const user = this.userFacade.getLoggedInUser()
 
@@ -136,8 +137,7 @@ export class CalendarFacade {
 			}),
 		)
 		eventsWithAlarms.forEach(({ event, alarmInfoIds }) => (event.alarmInfos = alarmInfoIds))
-		currentProgress = 33
-		await this.worker.sendProgress(currentProgress)
+		await progressMonitor.workDone(23)
 		const eventsWithAlarmsByEventListId = groupBy(eventsWithAlarms, (eventWrapper) => getListId(eventWrapper.event))
 		let collectedAlarmNotifications: AlarmNotification[] = []
 		//we have different lists for short and long events so this is 1 or 2
@@ -161,8 +161,7 @@ export class CalendarFacade {
 				)
 			const allAlarmNotificationsOfListId = flat(successfulEvents.map((event) => event.alarmNotifications))
 			collectedAlarmNotifications = collectedAlarmNotifications.concat(allAlarmNotificationsOfListId)
-			currentProgress += Math.floor(56 / size)
-			await this.worker.sendProgress(currentProgress)
+			await progressMonitor.workDone(Math.floor(56 / size))
 		}
 
 		const pushIdentifierList = await this.entityClient.loadAll(PushIdentifierTypeRef, neverNull(this.userFacade.getLoggedInUser().pushIdentifierList).list)
@@ -171,7 +170,7 @@ export class CalendarFacade {
 			await this._sendAlarmNotifications(collectedAlarmNotifications, pushIdentifierList)
 		}
 
-		await this.worker.sendProgress(100)
+		await progressMonitor.completed()
 
 		if (failed !== 0) {
 			if (errors.some(isOfflineError)) {

@@ -60,6 +60,7 @@ import { UserFacade } from "./UserFacade"
 import { isOfflineError } from "../../common/utils/ErrorCheckUtils.js"
 import { EncryptedAlarmNotification } from "../../../native/common/EncryptedAlarmNotification.js"
 import { NativePushFacade } from "../../../native/common/generatedipc/NativePushFacade.js"
+import { ProgressTracker } from "../../main/ProgressTracker.js"
 
 assertWorkerOrNode()
 
@@ -87,6 +88,7 @@ export class CalendarFacade {
 		private readonly instanceMapper: InstanceMapper,
 		private readonly serviceExecutor: IServiceExecutor,
 		private readonly cryptoFacade: CryptoFacade,
+		private readonly progressTracker: ProgressTracker,
 	) {
 		this.entityClient = new EntityClient(this.entityRestCache)
 	}
@@ -119,8 +121,8 @@ export class CalendarFacade {
 			alarms: Array<AlarmInfo>
 		}>,
 	): Promise<void> {
-		let currentProgress = 10
-		await this.worker.sendProgress(currentProgress)
+		const progressMonitor = this.progressTracker.registerMonitorSync(100)
+		const monitor = this.progressTracker.getMonitor(progressMonitor) ?? null
 
 		const user = this.userFacade.getLoggedInUser()
 
@@ -136,8 +138,7 @@ export class CalendarFacade {
 			}),
 		)
 		eventsWithAlarms.forEach(({ event, alarmInfoIds }) => (event.alarmInfos = alarmInfoIds))
-		currentProgress = 33
-		await this.worker.sendProgress(currentProgress)
+		monitor?.workDone(23)
 		const eventsWithAlarmsByEventListId = groupBy(eventsWithAlarms, (eventWrapper) => getListId(eventWrapper.event))
 		let collectedAlarmNotifications: AlarmNotification[] = []
 		//we have different lists for short and long events so this is 1 or 2
